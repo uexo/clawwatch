@@ -1,0 +1,116 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Task {
+  id          String    @id @default(cuid())
+  name        String
+  type        TaskType
+  description String?
+  schedule    String?
+  status      TaskStatus @default(ACTIVE)
+  lastRunAt   DateTime?
+  lastStatus  RunStatus?
+  lastError   String?
+  runCount    Int       @default(0)
+  successCount Int      @default(0)
+  failCount   Int       @default(0)
+  config      String?   // JSON configuration
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  logs        TaskLog[]
+  alerts      Alert[]
+
+  @@map("tasks")
+}
+
+model TaskLog {
+  id        String    @id @default(cuid())
+  taskId    String
+  status    RunStatus
+  message   String?
+  duration  Int?      // milliseconds
+  createdAt DateTime  @default(now())
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@map("task_logs")
+}
+
+model Alert {
+  id          String      @id @default(cuid())
+  taskId      String?
+  type        AlertType
+  title       String
+  message     String
+  status      AlertStatus @default(UNREAD)
+  channel     String?     // email, webhook, etc.
+  createdAt   DateTime    @default(now())
+  resolvedAt  DateTime?
+
+  task Task? @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@map("alerts")
+}
+
+model Setting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@map("settings")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  password  String   // hashed
+  role      UserRole @default(ADMIN)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+enum TaskType {
+  CRON
+  HEARTBEAT
+  AGENT
+  SCRIPT
+}
+
+enum TaskStatus {
+  ACTIVE
+  PAUSED
+  DISABLED
+}
+
+enum RunStatus {
+  SUCCESS
+  FAILED
+  RUNNING
+  TIMEOUT
+}
+
+enum AlertType {
+  ERROR
+  WARNING
+  INFO
+}
+
+enum AlertStatus {
+  UNREAD
+  READ
+  RESOLVED
+}
+
+enum UserRole {
+  ADMIN
+}
